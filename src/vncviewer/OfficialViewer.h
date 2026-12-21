@@ -23,6 +23,10 @@
 #include <vector>
 #include <sys/types.h>
 
+/* Check whether the official TigerVNC viewer is installed and usable
+ * (respecting TIGERVNC_BUILTIN_VIEWER). Does not show any alerts. */
+bool isOfficialViewerAvailable();
+
 /* Launch the official TigerVNC viewer as a separate process.
  *
  * Returns the pid of the new process, or -1 if the official viewer is

@@ -43,6 +43,7 @@ protected:
 
 public:
   static void showDialog(void);
+  static bool runDialog(void);
 
   static void addCallback(OptionsCallback *cb, void *data = nullptr);
   static void removeCallback(OptionsCallback *cb);
@@ -169,6 +170,8 @@ protected:
 #ifdef HAVE_AUDIO
   Fl_Check_Button *audioCheckbox;
 #endif
+
+  bool accepted;
 
 private:
   static int fltk_event_handler(int event);

@@ -98,7 +98,7 @@ static const char *about_text()
   // encodings, so we need to make sure we get a fresh string every
   // time.
   snprintf(buffer, sizeof(buffer),
-           _("TigerVNC v%s\n"
+           _("TigerVNC Connector v%s\n"
              "Built on: %s\n"
              "Copyright (C) 1999-%d TigerVNC team and many others (see README.rst)\n"
              "See https://www.tigervnc.org for information on TigerVNC."),
@@ -163,7 +163,7 @@ void disconnect()
 
 void about_vncviewer()
 {
-  fl_message_title(_("About TigerVNC"));
+  fl_message_title(_("About TigerVNC Connector"));
   fl_message("%s", about_text());
 }
 
@@ -330,7 +330,7 @@ static void init_fltk()
   fl_message_hotspot(false);
 
   // Avoid empty titles for popups
-  fl_message_title_default("TigerVNC");
+  fl_message_title_default(_("TigerVNC Connector"));
 
   // FLTK exposes these so that we can translate them.
   fl_no     = _("No");
@@ -359,13 +359,13 @@ static void init_fltk()
   Fl_File_Chooser::hidden_label = _("Show hidden files");
 
 #ifdef __APPLE__
-  Fl_Mac_App_Menu::about = _("About TigerVNC");
+  Fl_Mac_App_Menu::about = _("About TigerVNC Connector");
   Fl_Mac_App_Menu::print = ""; // Don't want the print item
   Fl_Mac_App_Menu::services = _("Services");
-  Fl_Mac_App_Menu::hide = _("Hide TigerVNC");
+  Fl_Mac_App_Menu::hide = _("Hide TigerVNC Connector");
   Fl_Mac_App_Menu::hide_others = _("Hide others");
   Fl_Mac_App_Menu::show = _("Show all");
-  Fl_Mac_App_Menu::quit = _("Quit TigerVNC");
+  Fl_Mac_App_Menu::quit = _("Quit TigerVNC Connector");
 
   fl_mac_set_about(about_callback, nullptr);
 

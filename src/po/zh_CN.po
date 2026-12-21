@@ -1338,3 +1338,143 @@ msgstr "远程桌面查看器"
 
 #~ msgid "Using default colormap and visual, TrueColor, depth %d."
 #~ msgstr "正在使用默认的颜色映射及视觉效果，真彩色，色深 %d。"
+
+# TigerVNC Connector UI translations
+
+msgid "TigerVNC Connector"
+msgstr "TigerVNC 连接器"
+
+msgid "About TigerVNC Connector"
+msgstr "关于 TigerVNC 连接器"
+
+msgid "Hide TigerVNC Connector"
+msgstr "隐藏 TigerVNC 连接器"
+
+msgid "Quit TigerVNC Connector"
+msgstr "退出 TigerVNC 连接器"
+
+msgid "TigerVNC Connector v%s\nBuilt on: %s\nCopyright (C) 1999-%d TigerVNC team and many others (see README.rst)\nSee https://www.tigervnc.org for information on TigerVNC."
+msgstr "TigerVNC 连接器 v%s\n构建时间：%s\n版权所有 (C) 1999-%d TigerVNC 团队及其他贡献者（详见 README.rst）\n访问 https://www.tigervnc.org 了解更多信息。"
+
+msgid "Saved connections"
+msgstr "已保存的连接"
+
+msgid "Filter:"
+msgstr "筛选："
+
+msgid "No saved connections yet.\n\nEnter a server address above and press Connect, or use \"Save as connection...\" to add one here."
+msgstr "尚无已保存的连接。\n\n请在上方输入服务器地址后点击连接，或点击“另存为连接...”添加到此处。"
+
+msgid "No matching connections."
+msgstr "没有匹配的连接。"
+
+msgid "Save as connection..."
+msgstr "另存为连接..."
+
+msgid "Engine: Official TigerVNC.app"
+msgstr "引擎：官方 TigerVNC.app"
+
+msgid "Engine: Built-in viewer"
+msgstr "引擎：内置查看器"
+
+msgid "Copy address"
+msgstr "复制地址"
+
+msgid "Edit parameters..."
+msgstr "编辑参数..."
+
+msgid "Rename..."
+msgstr "重命名..."
+
+msgid "Set password..."
+msgstr "设置密码..."
+
+msgid "Change password..."
+msgstr "修改密码..."
+
+msgid "Clear password"
+msgstr "清除密码"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "Password saved"
+msgstr "已保存密码"
+
+msgid "Set password"
+msgstr "设置密码"
+
+msgid "View only"
+msgstr "仅查看"
+
+msgid "Full screen"
+msgstr "全屏"
+
+msgid "Exclusive session"
+msgstr "独占会话"
+
+msgid "Unable to load the saved connections: %s"
+msgstr "无法加载已保存的连接：%s"
+
+msgid "Unable to load the connection:\n\n%s"
+msgstr "无法加载该连接：\n\n%s"
+
+msgid "Unable to save the connection:\n\n%s"
+msgstr "无法保存该连接：\n\n%s"
+
+msgid "Rename connection '%s':"
+msgstr "重命名连接“%s”："
+
+msgid "The connection name is invalid."
+msgstr "连接名称无效。"
+
+msgid "A connection named '%s' already exists."
+msgstr "名为“%s”的连接已存在。"
+
+msgid "Failed to rename the connection: %s"
+msgstr "重命名连接失败：%s"
+
+msgid "Failed to rename the saved password: %s"
+msgstr "重命名已保存的密码失败：%s"
+
+msgid "Really delete the connection '%s'?"
+msgstr "确定要删除连接“%s”吗？"
+
+msgid "Failed to delete the connection: %s"
+msgstr "删除连接失败：%s"
+
+msgid "Unable to save the password: %s"
+msgstr "无法保存密码：%s"
+
+msgid "This connection has no saved password."
+msgstr "此连接未保存密码。"
+
+msgid "Unable to delete the saved password: %s"
+msgstr "无法删除已保存的密码：%s"
+
+msgid "Failed to create the connections directory: %s"
+msgstr "创建连接目录失败：%s"
+
+msgid "A connection named '%s' already exists. Do you want to overwrite it?"
+msgstr "名为“%s”的连接已存在，是否覆盖？"
+
+msgid "Enter a server address above first."
+msgstr "请先在上方输入服务器地址。"
+
+msgid "Name for this connection:"
+msgstr "为此连接命名："
+
+msgid "Could not find the official TigerVNC viewer in /Applications.\nFalling back to the built-in viewer."
+msgstr "在 /Applications 中未找到官方 TigerVNC 查看器。\n将回退使用内置查看器。"
+
+msgid "Error starting the official VNC viewer: %s"
+msgstr "启动官方 VNC 查看器失败：%s"
+
+msgid "Error waiting for the official VNC viewer: %s"
+msgstr "等待官方 VNC 查看器退出出错：%s"
+
+msgid "Failed to start the official VNC viewer: %s"
+msgstr "无法启动官方 VNC 查看器：%s"
+
+msgid "The official VNC viewer failed to start; falling back to the built-in viewer"
+msgstr "官方 VNC 查看器启动失败，正在回退到内置查看器"

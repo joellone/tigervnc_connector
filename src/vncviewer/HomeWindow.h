@@ -26,6 +26,9 @@
 #include <FL/Fl_Double_Window.H>
 #include <FL/Fl_Group.H>
 #include <FL/Fl_Box.H>
+#include <FL/Fl_Button.H>
+#include <FL/Fl_Input.H>
+#include <FL/Fl_Menu_Button.H>
 #include <FL/Fl_Scroll.H>
 #include <FL/Fl_Pack.H>
 
@@ -48,21 +51,30 @@ public:
                  int x, int y, int w, int h);
 
   int handle(int event) override;
+  void resize(int x, int y, int w, int h) override;
 
   void update(const ConnectionInfo& conn);
 
   std::string connPath;
+  std::string connAddress;
   HomeWindow* home;
 
 private:
+  void rebuildMenu(bool hasPassword);
+
   Fl_Box* nameBox;
   Fl_Box* detailBox;
+  Fl_Button* connectBtn;
+  Fl_Menu_Button* menuBtn;
+  bool hovered;
 };
 
 class HomeWindow : public Fl_Double_Window {
 public:
   HomeWindow();
   ~HomeWindow() override;
+
+  void resize(int x, int y, int w, int h) override;
 
   static void run(const char* servername, char *newservername,
                   std::string* password);
@@ -71,6 +83,7 @@ public:
   static std::string passwordFileForConnection(const std::string& cardPath);
 
   void connectTo(const std::string& path);
+  void copyAddress(const std::string& address);
   void editConnection(const std::string& path);
   void renameConnection(const std::string& path);
   void deleteConnection(const std::string& path);
@@ -82,9 +95,10 @@ private:
                      const std::string& passwdFile);
 
 public:
-
   static void handleConnect(Fl_Widget* widget, void* data);
+  static void handleSearchChanged(Fl_Widget* widget, void* data);
   static void handleCardConnect(Fl_Widget* widget, void* data);
+  static void handleCardCopyAddress(Fl_Widget* widget, void* data);
   static void handleCardEdit(Fl_Widget* widget, void* data);
   static void handleCardRename(Fl_Widget* widget, void* data);
   static void handleCardDelete(Fl_Widget* widget, void* data);
@@ -100,6 +114,8 @@ private:
 
   void loadConnections();
   void rebuildList();
+  void layoutCards();
+  void updateSectionHeader(size_t shownCount, size_t totalCount);
   void saveConnection(const std::string& name, const std::string& address);
 
   void loadServerHistory();
@@ -108,9 +124,12 @@ private:
   static std::string serverHistoryNormalize(const std::string s);
 
   Fl_Suggestion_Input* serverName;
+  Fl_Box* sectionLabel;
+  Fl_Input* searchInput;
   Fl_Scroll* scroll;
   Fl_Pack* pack;
   Fl_Box* emptyLabel;
+  Fl_Box* statusLabel;
 
   std::list<std::string> serverHistory;
   std::vector<ConnectionInfo> connections;

@@ -24,9 +24,10 @@
 
 #include "MonitorIndicesParameter.h"
 
+#include <map>
+#include <string>
 #ifdef _WIN32
 #include <list>
-#include <string>
 #endif
 
 #define SERVER_HISTORY_SIZE 20
@@ -88,6 +89,10 @@ extern core::StringParameter via;
 
 void saveViewerParameters(const char *filename, const char *servername=nullptr);
 char* loadViewerParameters(const char *filename);
+
+std::map<std::string, std::string> snapshotViewerParameters();
+void resetViewerParametersToDefaults();
+void restoreViewerParameters(const std::map<std::string, std::string>& snapshot);
 
 #ifdef _WIN32
 std::list<std::string> loadHistoryFromRegKey();

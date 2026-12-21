@@ -71,7 +71,7 @@ std::map<OptionsCallback*, void*> OptionsDialog::callbacks;
 static std::set<OptionsDialog *> instances;
 
 OptionsDialog::OptionsDialog()
-  : Fl_Window(580, 420, _("TigerVNC options"))
+  : Fl_Window(580, 420, _("TigerVNC options")), accepted(false)
 {
   int x, y;
   Fl_Navigation *navigation;
@@ -143,6 +143,17 @@ void OptionsDialog::showDialog(void)
     return;
 
   dialog->show();
+}
+
+
+bool OptionsDialog::runDialog(void)
+{
+  OptionsDialog dialog;
+  dialog.accepted = false;
+  dialog.show();
+  while (dialog.shown())
+    Fl::wait();
+  return dialog.accepted;
 }
 
 
@@ -1422,6 +1433,7 @@ void OptionsDialog::handleCancel(Fl_Widget* /*widget*/, void *data)
 {
   OptionsDialog *dialog = (OptionsDialog*)data;
 
+  dialog->accepted = false;
   dialog->hide();
 }
 
@@ -1430,6 +1442,7 @@ void OptionsDialog::handleOK(Fl_Widget* /*widget*/, void *data)
 {
   OptionsDialog *dialog = (OptionsDialog*)data;
 
+  dialog->accepted = true;
   dialog->hide();
 
   dialog->storeOptions();

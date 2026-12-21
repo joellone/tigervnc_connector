@@ -26,6 +26,7 @@
 #include <ctype.h>
 #include <limits.h>
 #include <algorithm>
+#include <map>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -33,6 +34,7 @@
 #include <FL/Fl.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Button.H>
+#include <FL/Fl_Input.H>
 #include <FL/Fl_Return_Button.H>
 #include <FL/Fl_Menu_Button.H>
 #include <FL/Fl_Secret_Input.H>
@@ -58,12 +60,23 @@ static core::LogWriter vlog("HomeWindow");
 
 const char* SERVER_HISTORY="tigervnc.history";
 
-#define CARD_HEIGHT 64
+#define CARD_HEIGHT 66
+#define CARD_SPACING 6
+#define CARD_PAD 12
+#define CARD_BTN_W 84
+#define CARD_MENU_W 36
+
+static const Fl_Color CARD_BG_NORMAL = fl_rgb_color(250, 251, 253);
+static const Fl_Color CARD_BG_HOVER  = fl_rgb_color(236, 243, 252);
+static const Fl_Color TEXT_MUTED     = fl_rgb_color(96, 104, 118);
+static const Fl_Color STATUS_OK      = fl_rgb_color(44, 118, 72);
+static const Fl_Color STATUS_WARN    = fl_rgb_color(148, 102, 34);
 
 static std::string caseFold(const std::string& s)
 {
   std::string result = s;
-  std::transform(result.begin(), result.end(), result.begin(), ::tolower);
+  std::transform(result.begin(), result.end(), result.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
   return result;
 }
 
@@ -201,7 +214,7 @@ public:
   {
     int y = 10;
 
-    input = new Fl_Secret_Input(15, y + 15, w() - 30, INPUT_HEIGHT,
+    input = new Fl_Secret_Input(15, y + 18, w() - 30, INPUT_HEIGHT,
                                 _("Password:"));
     input->align(FL_ALIGN_TOP | FL_ALIGN_LEFT);
 
@@ -240,113 +253,209 @@ private:
 
 ConnectionCard::ConnectionCard(HomeWindow* home_, const ConnectionInfo& conn,
                                int x, int y, int w, int h)
-  : Fl_Group(x, y, w, h), connPath(conn.path), home(home_)
+  : Fl_Group(x, y, w, h), connPath(conn.path), connAddress(conn.address),
+    home(home_), hovered(false)
 {
-  int btnW = 80;
-  int menuW = 40;
-  int pad = 12;
+  int textW = w - CARD_PAD * 2 - CARD_BTN_W - CARD_MENU_W - INNER_MARGIN * 2;
+  if (textW < 80)
+    textW = 80;
   int btnY = y + (h - BUTTON_HEIGHT) / 2;
+  int bx = x + w - CARD_PAD - CARD_MENU_W - INNER_MARGIN - CARD_BTN_W;
 
-  box(FL_THIN_UP_BOX);
+  box(FL_ROUNDED_BOX);
+  color(CARD_BG_NORMAL);
 
-  nameBox = new Fl_Box(x + pad, y + 8,
-                       w - pad*2 - btnW - menuW - INNER_MARGIN*2, 22,
-                       conn.name.c_str());
-  nameBox->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+  nameBox = new Fl_Box(x + CARD_PAD, y + 9, textW, 24, conn.name.c_str());
+  nameBox->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
   nameBox->labelfont(FL_HELVETICA_BOLD);
+  nameBox->labelsize(FL_NORMAL_SIZE + 1);
 
-  detailBox = new Fl_Box(x + pad, y + 32,
-                         w - pad*2 - btnW - menuW - INNER_MARGIN*2, 20);
-  detailBox->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-  update(conn);
+  detailBox = new Fl_Box(x + CARD_PAD, y + 35, textW, 20);
+  detailBox->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+  detailBox->labelsize(FL_NORMAL_SIZE - 1);
+  detailBox->labelcolor(TEXT_MUTED);
 
-  int bx = x + w - pad - menuW - INNER_MARGIN - btnW;
-
-  Fl_Button* connectBtn =
-    new Fl_Button(bx, btnY, btnW, BUTTON_HEIGHT, _("Connect"));
+  connectBtn = new Fl_Button(bx, btnY, CARD_BTN_W, BUTTON_HEIGHT, _("Connect"));
   connectBtn->callback(HomeWindow::handleCardConnect, this);
 
-  Fl_Menu_Button* menuBtn =
-    new Fl_Menu_Button(bx + btnW + INNER_MARGIN, btnY, menuW, BUTTON_HEIGHT,
-                       "...");
+  menuBtn = new Fl_Menu_Button(bx + CARD_BTN_W + INNER_MARGIN, btnY,
+                               CARD_MENU_W, BUTTON_HEIGHT, "...");
   menuBtn->type(0);
-  menuBtn->add(_("Edit parameters..."), 0, HomeWindow::handleCardEdit, this);
-  menuBtn->add(_("Rename..."), 0, HomeWindow::handleCardRename, this);
-  menuBtn->add(_("Set password..."), 0, HomeWindow::handleCardSetPassword, this);
-  menuBtn->add(_("Clear password"), 0, HomeWindow::handleCardClearPassword, this);
-  menuBtn->add(_("Delete"), 0, HomeWindow::handleCardDelete, this);
+
+  update(conn);
 
   resizable(nullptr);
   end();
 }
 
+void ConnectionCard::rebuildMenu(bool hasPassword)
+{
+  menuBtn->clear();
+  menuBtn->add(_("Copy address"), 0, HomeWindow::handleCardCopyAddress, this,
+               connAddress.empty() ? FL_MENU_INACTIVE : 0);
+  menuBtn->add(_("Edit parameters..."), 0, HomeWindow::handleCardEdit, this);
+  menuBtn->add(_("Rename..."), 0, HomeWindow::handleCardRename, this);
+  menuBtn->add(hasPassword ? _("Change password...") : _("Set password..."),
+               0, HomeWindow::handleCardSetPassword, this);
+  menuBtn->add(_("Clear password"), 0, HomeWindow::handleCardClearPassword,
+               this, hasPassword ? 0 : FL_MENU_INACTIVE);
+  menuBtn->add(_("Delete"), 0, HomeWindow::handleCardDelete, this);
+}
+
+void ConnectionCard::resize(int X, int Y, int W, int H)
+{
+  Fl_Group::resize(X, Y, W, H);
+
+  int textW = W - CARD_PAD * 2 - CARD_BTN_W - CARD_MENU_W - INNER_MARGIN * 2;
+  if (textW < 80)
+    textW = 80;
+  int btnY = Y + (H - BUTTON_HEIGHT) / 2;
+  int bx = X + W - CARD_PAD - CARD_MENU_W - INNER_MARGIN - CARD_BTN_W;
+
+  nameBox->resize(X + CARD_PAD, Y + 9, textW, 24);
+  detailBox->resize(X + CARD_PAD, Y + 35, textW, 20);
+  connectBtn->resize(bx, btnY, CARD_BTN_W, BUTTON_HEIGHT);
+  menuBtn->resize(bx + CARD_BTN_W + INNER_MARGIN, btnY,
+                  CARD_MENU_W, BUTTON_HEIGHT);
+}
+
 int ConnectionCard::handle(int event)
 {
-  int ret = Fl_Group::handle(event);
-
-  // Double click on the card itself (not on a child button) connects
-  if ((event == FL_PUSH) && ret && (Fl::belowmouse() == this) &&
-      (Fl::event_clicks() != 0)) {
-    home->connectTo(connPath);
+  switch (event) {
+  case FL_ENTER:
+    if (!hovered) {
+      hovered = true;
+      color(CARD_BG_HOVER);
+      redraw();
+    }
+    Fl_Group::handle(event);
     return 1;
+
+  case FL_LEAVE:
+    if (hovered) {
+      hovered = false;
+      color(CARD_BG_NORMAL);
+      redraw();
+    }
+    Fl_Group::handle(event);
+    return 1;
+
+  case FL_PUSH: {
+    Fl_Widget* target = Fl::belowmouse();
+    bool onButton = (target == connectBtn) || (target == menuBtn);
+
+    // Right click anywhere on the card opens the context menu
+    if (Fl::event_button() == FL_RIGHT_MOUSE) {
+      menuBtn->popup();
+      return 1;
+    }
+
+    int ret = Fl_Group::handle(event);
+
+    // Double click on card body or labels connects
+    if ((Fl::event_button() == FL_LEFT_MOUSE) && !onButton &&
+        (Fl::event_clicks() != 0)) {
+      home->connectTo(connPath);
+      return 1;
+    }
+
+    return ret ? ret : 1;
   }
 
-  return ret;
+  default:
+    return Fl_Group::handle(event);
+  }
 }
 
 void ConnectionCard::update(const ConnectionInfo& conn)
 {
   connPath = conn.path;
+  connAddress = conn.address;
 
   nameBox->copy_label(conn.name.c_str());
 
   std::string details = conn.address;
-  if (!conn.info.empty())
-    details += " • " + conn.info;
+  if (!conn.info.empty()) {
+    if (!details.empty())
+      details += " • ";
+    details += conn.info;
+  }
   if (conn.hasPassword) {
     if (!details.empty())
       details += " • ";
     details += _("Password saved");
   }
   detailBox->copy_label(details.c_str());
+
+  rebuildMenu(conn.hasPassword);
 }
 
 HomeWindow::HomeWindow()
-  : Fl_Double_Window(560, 480, _("TigerVNC")),
+  : Fl_Double_Window(620, 520, _("TigerVNC Connector")),
     cancelled(true)
 {
-  int x, y;
+  const int winW = w();
+  const int winH = h();
+  const int connectW = 104;
+  int y = OUTER_MARGIN;
 
-  x = OUTER_MARGIN;
-  y = OUTER_MARGIN;
+  // Top bar: server address input + Connect button
+  Fl_Group* topGroup = new Fl_Group(OUTER_MARGIN, y,
+                                    winW - OUTER_MARGIN * 2, INPUT_HEIGHT + 2);
+  {
+    int inputAreaW = topGroup->w() - connectW - INNER_MARGIN;
+    serverName = new Fl_Suggestion_Input(
+      LBLLEFT(topGroup->x(), y + 1, inputAreaW, INPUT_HEIGHT,
+              _("VNC server:")), {});
+    serverName->call_on_remove(onServerHistoryRemove, this);
+    serverName->call_to_normalize(serverHistoryNormalize);
 
-  serverName = new Fl_Suggestion_Input(
-    LBLLEFT(x, y, w() - OUTER_MARGIN*2 - 110 - INNER_MARGIN, INPUT_HEIGHT,
-            _("VNC server:")), {});
-  serverName->call_on_remove(onServerHistoryRemove, this);
-  serverName->call_to_normalize(serverHistoryNormalize);
+    Fl_Return_Button* connectBtn =
+      new Fl_Return_Button(topGroup->x() + topGroup->w() - connectW, y,
+                           connectW, INPUT_HEIGHT + 2, _("Connect"));
+    connectBtn->callback(this->handleConnect, this);
 
-  Fl_Return_Button* connectBtn =
-    new Fl_Return_Button(x + w() - OUTER_MARGIN - 110, y - 1, 110,
-                         INPUT_HEIGHT + 2, _("Connect"));
-  connectBtn->callback(this->handleConnect, this);
+    topGroup->resizable(serverName);
+  }
+  topGroup->end();
 
-  y += INPUT_HEIGHT + INNER_MARGIN;
+  y += INPUT_HEIGHT + 2 + INNER_MARGIN + 2;
 
-  Fl_Box* section = new Fl_Box(x, y, w() - OUTER_MARGIN*2, 20,
-                               _("Saved connections"));
-  section->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-  section->labelfont(FL_HELVETICA_BOLD);
+  // Section header + search filter
+  const int searchAreaW = 210;
+  Fl_Group* headerGroup = new Fl_Group(OUTER_MARGIN, y,
+                                       winW - OUTER_MARGIN * 2, INPUT_HEIGHT);
+  {
+    sectionLabel = new Fl_Box(headerGroup->x(), y,
+                              headerGroup->w() - searchAreaW - INNER_MARGIN,
+                              INPUT_HEIGHT, _("Saved connections"));
+    sectionLabel->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    sectionLabel->labelfont(FL_HELVETICA_BOLD);
 
-  y += 20 + TIGHT_MARGIN;
+    int searchX = headerGroup->x() + headerGroup->w() - searchAreaW;
+    searchInput = new Fl_Input(
+      LBLLEFT(searchX, y, searchAreaW, INPUT_HEIGHT, _("Filter:")));
+    searchInput->when(FL_WHEN_CHANGED);
+    searchInput->callback(this->handleSearchChanged, this);
 
-  int bottomY = h() - OUTER_MARGIN - BUTTON_HEIGHT;
+    headerGroup->resizable(sectionLabel);
+  }
+  headerGroup->end();
 
-  scroll = new Fl_Scroll(x, y, w() - OUTER_MARGIN*2, bottomY - INNER_MARGIN - y);
+  y += INPUT_HEIGHT + TIGHT_MARGIN + 2;
 
-  pack = new Fl_Pack(scroll->x(), scroll->y(), scroll->w(), scroll->h());
+  const int statusH = 18;
+  const int bottomGroupH = BUTTON_HEIGHT + TIGHT_MARGIN + statusH;
+  const int bottomY = winH - OUTER_MARGIN - bottomGroupH;
+  const int scrollH = bottomY - INNER_MARGIN - y;
+
+  scroll = new Fl_Scroll(OUTER_MARGIN, y, winW - OUTER_MARGIN * 2, scrollH);
+  scroll->type(Fl_Scroll::VERTICAL);
+  scroll->box(FL_FLAT_BOX);
+
+  pack = new Fl_Pack(scroll->x(), scroll->y(), scroll->w(), 0);
   pack->type(FL_VERTICAL);
-  pack->spacing(TIGHT_MARGIN);
+  pack->spacing(CARD_SPACING);
   pack->end();
 
   emptyLabel = new Fl_Box(scroll->x(), scroll->y(), scroll->w(), scroll->h(),
@@ -354,38 +463,86 @@ HomeWindow::HomeWindow()
                             "Enter a server address above and press Connect, "
                             "or use \"Save as connection...\" to add one here."));
   emptyLabel->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_WRAP);
+  emptyLabel->labelcolor(TEXT_MUTED);
   emptyLabel->hide();
 
   scroll->end();
 
-  y = bottomY;
+  // Bottom action buttons + engine status line
+  Fl_Group* bottomGroup = new Fl_Group(OUTER_MARGIN, bottomY,
+                                       winW - OUTER_MARGIN * 2, bottomGroupH);
+  {
+    Fl_Group* btnRow = new Fl_Group(bottomGroup->x(), bottomY,
+                                    bottomGroup->w(), BUTTON_HEIGHT);
+    {
+      int bx = btnRow->x();
+      int saveW = gui_str_len(_("Save as connection...")) + 2 * TEXT_PADDING + 20;
 
-  int btnW = gui_str_len(_("Save as connection...")) + 2*TEXT_PADDING + 16;
-  Fl_Button* button;
+      Fl_Button* saveBtn =
+        new Fl_Button(bx, bottomY, saveW, BUTTON_HEIGHT,
+                      _("Save as connection..."));
+      saveBtn->callback(this->handleSaveAs, this);
+      bx += saveW + INNER_MARGIN;
 
-  button = new Fl_Button(x, y, btnW, BUTTON_HEIGHT, _("Save as connection..."));
-  button->callback(this->handleSaveAs, this);
-  x += btnW + INNER_MARGIN;
+      int optW = std::max(BUTTON_WIDTH - 15,
+                          gui_str_len(_("Options...")) + 2 * TEXT_PADDING + 20);
+      Fl_Button* optBtn =
+        new Fl_Button(bx, bottomY, optW, BUTTON_HEIGHT, _("Options..."));
+      optBtn->callback(this->handleOptions, this);
+      bx += optW + INNER_MARGIN;
 
-  button = new Fl_Button(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, _("Options..."));
-  button->callback(this->handleOptions, this);
-  x += BUTTON_WIDTH + INNER_MARGIN;
+      int aboutW = std::max(BUTTON_WIDTH - 15,
+                            gui_str_len(_("About...")) + 2 * TEXT_PADDING + 20);
+      Fl_Button* aboutBtn =
+        new Fl_Button(bx, bottomY, aboutW, BUTTON_HEIGHT, _("About..."));
+      aboutBtn->callback(this->handleAbout, this);
+      bx += aboutW + INNER_MARGIN;
 
-  button = new Fl_Button(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, _("About..."));
-  button->callback(this->handleAbout, this);
+      int closeW = std::max(BUTTON_WIDTH - 20,
+                            gui_str_len(_("Close")) + 2 * TEXT_PADDING + 20);
+      int closeX = btnRow->x() + btnRow->w() - closeW;
 
-  button = new Fl_Button(w() - OUTER_MARGIN - BUTTON_WIDTH, y, BUTTON_WIDTH,
-                         BUTTON_HEIGHT, _("Close"));
-  button->callback(this->handleClose, this);
+      Fl_Box* spacer = new Fl_Box(bx, bottomY, std::max(1, closeX - bx),
+                                  BUTTON_HEIGHT);
 
-  /* Needed for resize to work sanely */
-  resizable(nullptr);
+      Fl_Button* closeBtn =
+        new Fl_Button(closeX, bottomY, closeW, BUTTON_HEIGHT, _("Close"));
+      closeBtn->callback(this->handleClose, this);
 
+      btnRow->resizable(spacer);
+    }
+    btnRow->end();
+
+    statusLabel = new Fl_Box(bottomGroup->x(),
+                             bottomY + BUTTON_HEIGHT + TIGHT_MARGIN,
+                             bottomGroup->w(), statusH);
+    statusLabel->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    statusLabel->labelsize(FL_NORMAL_SIZE - 2);
+    if (isOfficialViewerAvailable()) {
+      statusLabel->label(_("Engine: Official TigerVNC.app"));
+      statusLabel->labelcolor(STATUS_OK);
+    } else {
+      statusLabel->label(_("Engine: Built-in viewer"));
+      statusLabel->labelcolor(STATUS_WARN);
+    }
+
+    bottomGroup->resizable(btnRow);
+  }
+  bottomGroup->end();
+
+  size_range(520, 400);
+  resizable(scroll);
   callback(this->handleClose, this);
 }
 
 HomeWindow::~HomeWindow()
 {
+}
+
+void HomeWindow::resize(int X, int Y, int W, int H)
+{
+  Fl_Double_Window::resize(X, Y, W, H);
+  layoutCards();
 }
 
 void HomeWindow::run(const char* servername, char *newservername,
@@ -471,28 +628,41 @@ void HomeWindow::connectTo(const std::string& path)
   hide();
 }
 
+void HomeWindow::copyAddress(const std::string& address)
+{
+  if (address.empty())
+    return;
+  Fl::copy(address.c_str(), (int)address.size(), 1);
+}
+
 void HomeWindow::editConnection(const std::string& path)
 {
-  std::string servername;
+  // Isolate card parameter editing from global viewer parameters
+  std::map<std::string, std::string> savedGlobals = snapshotViewerParameters();
+  resetViewerParametersToDefaults();
 
+  std::string servername;
   try {
     const char* server = loadViewerParameters(path.c_str());
     if (server != nullptr)
       servername = server;
   } catch (std::exception& e) {
+    restoreViewerParameters(savedGlobals);
     fl_alert(_("Unable to load the connection:\n\n%s"), e.what());
     return;
   }
 
-  OptionsDialog::showDialog();
-
-  try {
-    saveViewerParameters(path.c_str(), servername.c_str());
-  } catch (std::exception& e) {
-    fl_alert(_("Unable to save the connection:\n\n%s"), e.what());
-    return;
+  if (OptionsDialog::runDialog()) {
+    try {
+      saveViewerParameters(path.c_str(), servername.c_str());
+    } catch (std::exception& e) {
+      restoreViewerParameters(savedGlobals);
+      fl_alert(_("Unable to save the connection:\n\n%s"), e.what());
+      return;
+    }
   }
 
+  restoreViewerParameters(savedGlobals);
   loadConnections();
 }
 
@@ -661,24 +831,89 @@ void HomeWindow::loadConnections()
   rebuildList();
 }
 
+void HomeWindow::updateSectionHeader(size_t shownCount, size_t totalCount)
+{
+  std::string title;
+  if (totalCount == 0) {
+    title = _("Saved connections");
+  } else if (shownCount == totalCount) {
+    title = core::format("%s (%zu)", _("Saved connections"), totalCount);
+  } else {
+    title = core::format("%s (%zu/%zu)", _("Saved connections"),
+                         shownCount, totalCount);
+  }
+  sectionLabel->copy_label(title.c_str());
+}
+
+void HomeWindow::layoutCards()
+{
+  if (scroll == nullptr || pack == nullptr || emptyLabel == nullptr)
+    return;
+
+  int count = pack->children();
+  int totalH = (count > 0)
+    ? (count * CARD_HEIGHT + (count - 1) * CARD_SPACING)
+    : 0;
+  bool needScroll = totalH > scroll->h();
+  int sbW = scroll->scrollbar_size() > 0 ? scroll->scrollbar_size()
+                                         : Fl::scrollbar_size();
+  int cardW = scroll->w() - (needScroll ? (sbW + 4) : 2);
+  if (cardW < 200)
+    cardW = 200;
+
+  int y = scroll->y() - scroll->yposition();
+  pack->resize(scroll->x(), y, cardW, totalH);
+  for (int i = 0; i < count; i++) {
+    Fl_Widget* child = pack->child(i);
+    child->resize(pack->x(), y + i * (CARD_HEIGHT + CARD_SPACING),
+                  cardW, CARD_HEIGHT);
+  }
+
+  emptyLabel->resize(scroll->x(), scroll->y(), scroll->w(), scroll->h());
+  scroll->init_sizes();
+  scroll->redraw();
+}
+
 void HomeWindow::rebuildList()
 {
+  scroll->scroll_to(0, 0);
   while (pack->children() > 0)
     delete pack->child(0);
 
-  int y = pack->y();
-  for (size_t i = 0; i < connections.size(); i++) {
-    ConnectionCard* card =
-      new ConnectionCard(this, connections[i], pack->x(), y, pack->w(),
-                         CARD_HEIGHT);
-    pack->add(card);
-    y += CARD_HEIGHT + pack->spacing();
+  std::string filter = (searchInput != nullptr && searchInput->value() != nullptr)
+    ? caseFold(searchInput->value())
+    : "";
+
+  std::vector<const ConnectionInfo*> visible;
+  for (const ConnectionInfo& conn : connections) {
+    if (!filter.empty()) {
+      if ((caseFold(conn.name).find(filter) == std::string::npos) &&
+          (caseFold(conn.address).find(filter) == std::string::npos))
+        continue;
+    }
+    visible.push_back(&conn);
   }
 
-  pack->size(pack->w(), y - pack->y());
-  pack->redraw();
+  updateSectionHeader(visible.size(), connections.size());
 
-  if (connections.empty()) {
+  int y = scroll->y();
+  for (size_t i = 0; i < visible.size(); i++) {
+    ConnectionCard* card =
+      new ConnectionCard(this, *visible[i], scroll->x(), y,
+                         scroll->w(), CARD_HEIGHT);
+    pack->add(card);
+    y += CARD_HEIGHT + CARD_SPACING;
+  }
+
+  if (visible.empty()) {
+    if (connections.empty()) {
+      emptyLabel->copy_label(
+        _("No saved connections yet.\n\n"
+          "Enter a server address above and press Connect, "
+          "or use \"Save as connection...\" to add one here."));
+    } else {
+      emptyLabel->copy_label(_("No matching connections."));
+    }
     emptyLabel->show();
     pack->hide();
   } else {
@@ -686,7 +921,7 @@ void HomeWindow::rebuildList()
     pack->show();
   }
 
-  scroll->redraw();
+  layoutCards();
 }
 
 void HomeWindow::saveConnection(const std::string& name,
@@ -763,10 +998,22 @@ void HomeWindow::handleConnect(Fl_Widget*, void* data)
   self->hide();
 }
 
+void HomeWindow::handleSearchChanged(Fl_Widget*, void* data)
+{
+  HomeWindow* self = (HomeWindow*)data;
+  self->rebuildList();
+}
+
 void HomeWindow::handleCardConnect(Fl_Widget*, void* data)
 {
   ConnectionCard* card = (ConnectionCard*)data;
   card->home->connectTo(card->connPath);
+}
+
+void HomeWindow::handleCardCopyAddress(Fl_Widget*, void* data)
+{
+  ConnectionCard* card = (ConnectionCard*)data;
+  card->home->copyAddress(card->connAddress);
 }
 
 void HomeWindow::handleCardEdit(Fl_Widget*, void* data)
@@ -824,7 +1071,7 @@ void HomeWindow::handleSaveAs(Fl_Widget*, void* data)
 
 void HomeWindow::handleOptions(Fl_Widget*, void*)
 {
-  OptionsDialog::showDialog();
+  OptionsDialog::runDialog();
 }
 
 void HomeWindow::handleAbout(Fl_Widget*, void*)

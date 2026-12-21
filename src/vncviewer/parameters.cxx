@@ -981,3 +981,26 @@ void migrateDeprecatedOptions()
     cursorType.setParam("Dot");
   }
 }
+
+std::map<std::string, std::string> snapshotViewerParameters()
+{
+  std::map<std::string, std::string> snapshot;
+  for (core::VoidParameter* param : parameterArray)
+    snapshot[param->getName()] = param->getValueStr();
+  return snapshot;
+}
+
+void resetViewerParametersToDefaults()
+{
+  for (core::VoidParameter* param : parameterArray)
+    param->setParam(param->getDefaultStr().c_str());
+}
+
+void restoreViewerParameters(const std::map<std::string, std::string>& snapshot)
+{
+  for (core::VoidParameter* param : parameterArray) {
+    auto it = snapshot.find(param->getName());
+    if (it != snapshot.end())
+      param->setParam(it->second.c_str());
+  }
+}

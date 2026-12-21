@@ -11,50 +11,64 @@ TMPDIR=
 onexit()
 {
 	if [ ! "$TMPDIR" = "" ]; then
-		rm -rf $TMPDIR
+		rm -rf "$TMPDIR"
 	fi
 }
 
-usage()
-{
-	echo "$0"
-	exit 1
-}
+APP_ONLY=0
+if [ $# -gt 0 ] && [ "$1" = "--app-only" ]; then
+	APP_ONLY=1
+fi
 
-UNIVERSAL=0
-
-PACKAGE_NAME=TigerVNC
+PACKAGE_NAME=TigerVNC-Connector
+APP_NAME="TigerVNC Connector.app"
+VOL_NAME="TigerVNC Connector"
 VERSION=@VERSION@
 BUILD=@BUILD@
 SRCDIR=@CMAKE_SOURCE_DIR@
 BINDIR=@CMAKE_BINARY_DIR@
 
-if [ -f $PACKAGE_NAME.dmg ]; then
-	rm -f $PACKAGE_NAME.dmg
-fi
-
 umask 022
-TMPDIR=`mktemp -d /tmp/$PACKAGE_NAME-build.XXXXXX`
-APPROOT="$TMPDIR/dmg/TigerVNC.app"
-mkdir -p "$APPROOT/Contents/MacOS"
-mkdir -p "$APPROOT/Contents/Resources"
+OUT_APP="$BINDIR/release/$APP_NAME"
+rm -rf "$OUT_APP"
+mkdir -p "$OUT_APP/Contents/MacOS"
+mkdir -p "$OUT_APP/Contents/Resources"
 
-install -m 755 $BINDIR/vncviewer/vncviewer "$APPROOT/Contents/MacOS/"
-install -m 644 $SRCDIR/media/icons/tigervnc.icns "$APPROOT/Contents/Resources/"
-install -m 644 $BINDIR/release/Info.plist "$APPROOT/Contents/"
+install -m 755 "$BINDIR/vncviewer/vncviewer" "$OUT_APP/Contents/MacOS/"
+install -m 644 "$SRCDIR/media/icons/tigervnc_connector.icns" "$OUT_APP/Contents/Resources/"
+install -m 644 "$BINDIR/release/Info.plist" "$OUT_APP/Contents/"
 
 for lang in `cat "$SRCDIR/po/LINGUAS"`; do
-	mkdir -p "$APPROOT/Contents/Resources/locale/$lang/LC_MESSAGES"
-	install -m 644 $BINDIR/po/$lang.mo \
-		"$APPROOT/Contents/Resources/locale/$lang/LC_MESSAGES/tigervnc.mo"
+	if [ -f "$BINDIR/po/$lang.mo" ]; then
+		mkdir -p "$OUT_APP/Contents/Resources/locale/$lang/LC_MESSAGES"
+		install -m 644 "$BINDIR/po/$lang.mo" \
+			"$OUT_APP/Contents/Resources/locale/$lang/LC_MESSAGES/tigervnc.mo"
+	fi
 done
 
-install -m 644 $SRCDIR/LICENCE.TXT $TMPDIR/dmg/
-install -m 644 $SRCDIR/README.rst $TMPDIR/dmg/
+# Ad-hoc sign so macOS Gatekeeper / local execution runs cleanly
+if command -v codesign >/dev/null 2>&1; then
+	codesign --force --deep --sign - "$OUT_APP" >/dev/null 2>&1 || true
+fi
 
-hdiutil create -fs HFS+ -volname $PACKAGE_NAME-$VERSION \
+if [ "$APP_ONLY" = "1" ]; then
+	exit 0
+fi
+
+if [ -f "$PACKAGE_NAME-$VERSION.dmg" ]; then
+	rm -f "$PACKAGE_NAME-$VERSION.dmg"
+fi
+
+TMPDIR=`mktemp -d /tmp/$PACKAGE_NAME-build.XXXXXX`
+mkdir -p "$TMPDIR/dmg"
+cp -R "$OUT_APP" "$TMPDIR/dmg/$APP_NAME"
+ln -s /Applications "$TMPDIR/dmg/Applications"
+install -m 644 "$SRCDIR/LICENCE.TXT" "$TMPDIR/dmg/"
+install -m 644 "$SRCDIR/README.rst" "$TMPDIR/dmg/"
+
+hdiutil create -fs HFS+ -volname "$VOL_NAME $VERSION" \
 	-srcfolder "$TMPDIR/dmg" \
-	$TMPDIR/$PACKAGE_NAME-$VERSION.dmg 
-cp $TMPDIR/$PACKAGE_NAME-$VERSION.dmg . 
+	"$TMPDIR/$PACKAGE_NAME-$VERSION.dmg"
+cp "$TMPDIR/$PACKAGE_NAME-$VERSION.dmg" .
 
-exit
+exit 0

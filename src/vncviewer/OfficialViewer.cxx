@@ -60,11 +60,11 @@ static bool isOwnExecutable(const std::string& path)
   return strcmp(selfResolved, candidateResolved) == 0;
 }
 
-pid_t launchOfficialViewer(const std::vector<std::string>& args)
+static std::string findOfficialViewerBinary()
 {
   // Force the built-in engine (also useful for testing)
   if (getenv("TIGERVNC_BUILTIN_VIEWER") != nullptr)
-    return -1;
+    return "";
 
   std::vector<std::string> candidates;
   const char* home = getenv("HOME");
@@ -74,14 +74,28 @@ pid_t launchOfficialViewer(const std::vector<std::string>& args)
   }
   candidates.push_back("/Applications/TigerVNC.app/Contents/MacOS/vncviewer");
 
-  std::string binary;
   for (const std::string& candidate : candidates) {
     if ((access(candidate.c_str(), X_OK) == 0) &&
         (!isOwnExecutable(candidate))) {
-      binary = candidate;
-      break;
+      return candidate;
     }
   }
+
+  return "";
+}
+
+bool isOfficialViewerAvailable()
+{
+  return !findOfficialViewerBinary().empty();
+}
+
+pid_t launchOfficialViewer(const std::vector<std::string>& args)
+{
+  // Force the built-in engine (also useful for testing)
+  if (getenv("TIGERVNC_BUILTIN_VIEWER") != nullptr)
+    return -1;
+
+  std::string binary = findOfficialViewerBinary();
 
   if (binary.empty()) {
     fl_alert("%s", _("Could not find the official TigerVNC viewer in "
@@ -139,6 +153,11 @@ bool waitForViewerExit(pid_t pid)
 }
 
 #else
+
+bool isOfficialViewerAvailable()
+{
+  return false;
+}
 
 pid_t launchOfficialViewer(const std::vector<std::string>&)
 {
